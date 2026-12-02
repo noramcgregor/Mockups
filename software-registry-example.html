@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Software Registry Lookup (Example)</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#667085;--line:#e3e6ec;--accent:#2b5fd9;
+--ok-bg:#e3f5e8;--ok:#17703a;--warn-bg:#fdf1d6;--warn:#8a5a00;--bad-bg:#fde4e2;--bad:#a52a22;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14171d;--card:#1d222b;--text:#e9ecf2;--muted:#9aa3b2;--line:#2c3340;--accent:#7a9dff;
+--ok-bg:#16301f;--ok:#6fd297;--warn-bg:#3a2e12;--warn:#f0c15a;--bad-bg:#3b1b19;--bad:#ff9d96}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 18px}
+.banner{font-size:13px;background:var(--warn-bg);color:var(--warn);padding:8px 12px;border-radius:8px;margin-bottom:16px}
+.search{width:100%;padding:14px 16px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.search:focus{outline:2px solid var(--accent);border-color:transparent}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+select{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px}
+.count{color:var(--muted);font-size:13px;margin:8px 0}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;color:var(--text);font:inherit;width:100%}
+.item:hover,.item.sel{border-color:var(--accent)}
+.item small{color:var(--muted);display:block}
+.badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.Approved{background:var(--ok-bg);color:var(--ok)}
+.Restricted{background:var(--warn-bg);color:var(--warn)}
+.Not-Approved{background:var(--bad-bg);color:var(--bad)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;align-self:start;position:sticky;top:12px}
+.panel h2{margin:0 0 2px;font-size:19px}
+.meta{color:var(--muted);font-size:13px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.row span:first-child{color:var(--muted)}
+.row span:last-child{text-align:right}
+.how{margin-top:14px;padding:12px;border-radius:10px;background:var(--bg)}
+.how h3{margin:0 0 6px;font-size:14px}
+.how ol{margin:0;padding-left:20px}
+.btn{display:inline-block;margin-top:10px;background:var(--accent);color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-size:14px;border:0;cursor:pointer}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:20px;color:var(--muted)}
+.notes{margin-top:28px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.notes b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Software Registry</h1>
+  <p class="sub">Check whether software is approved and how to request it.</p>
+  <div class="banner">Example mockup with made-up data, for illustrating layout and behaviour only.</div>
+
+  <input id="q" class="search" type="search" placeholder="Search by software name, vendor or category…" autocomplete="off" aria-label="Search software">
+  <div class="filters" id="chips"></div>
+  <div class="filters"><label for="cat" style="font-size:13px;color:var(--muted)">Category</label><select id="cat"></select></div>
+  <div class="count" id="count"></div>
+
+  <div class="layout">
+    <div class="list" id="list"></div>
+    <div id="detail"></div>
+  </div>
+
+  <div class="notes">
+    <b>Notes for the builder</b><br>
+    Search box filters on Name, Vendor and Category as the user types. Status chips and the Category dropdown act as slicers. Selecting a row shows the detail panel, whose request steps and button depend on the Status value. If nothing matches, the empty state explains the general request route. Suggested columns: Name, Vendor, Category, Status, Version, Owner, Notes, Request method, Request link, Turnaround.
+  </div>
+</div>
+
+<script>
+var DATA=[
+{n:"Microsoft Excel",v:"Microsoft",c:"Productivity",s:"Approved",ver:"365",o:"IT Service Desk",t:"Pre-installed",note:"Standard on all company laptops.",m:"Self-service",l:"Open Software Center",steps:["Open Software Center on your device","Search for the application","Select Install"]},
+{n:"Zoom",v:"Zoom",c:"Collaboration",s:"Approved",ver:"6.x",o:"IT Service Desk",t:"Same day",note:"Use the company licensed account only.",m:"Self-service",l:"Open Software Center",steps:["Open Software Center","Install Zoom","Sign in with your work email"]},
+{n:"Adobe Acrobat Pro",v:"Adobe",c:"Productivity",s:"Approved",ver:"2024",o:"IT Service Desk",t:"1 to 2 days",note:"Licence required, assigned per user.",m:"Service portal ticket",l:"Request via portal",steps:["Raise a request in the service portal","Choose Adobe Acrobat Pro","Manager approval is requested automatically"]},
+{n:"Python",v:"Python Software Foundation",c:"Development",s:"Restricted",ver:"3.12",o:"Engineering IT",t:"3 to 5 days",note:"Allowed for engineering and data teams. Packages must come from the internal mirror.",m:"Service portal ticket + manager approval",l:"Request via portal",steps:["Confirm your team is eligible","Raise a request with a business justification","Engineering IT provisions it within 3 to 5 days"]},
+{n:"Docker Desktop",v:"Docker",c:"Development",s:"Restricted",ver:"4.x",o:"Engineering IT",t:"5 days",note:"Commercial licence needed. Limited to approved developers.",m:"Service portal ticket + manager approval",l:"Request via portal",steps:["Raise a request and name your project","Manager and Engineering IT approve","Licence is assigned and install is pushed to your device"]},
+{n:"Slack",v:"Salesforce",c:"Collaboration",s:"Not Approved",ver:"n/a",o:"Security Team",t:"n/a",note:"Not approved. Please use Microsoft Teams for messaging.",m:"Exception request",l:"Submit exception request",steps:["Review the approved alternative (Microsoft Teams)","If it cannot meet your need, submit an exception request","Security Team reviews and replies within 10 days"]},
+{n:"Dropbox",v:"Dropbox",c:"Storage",s:"Not Approved",ver:"n/a",o:"Security Team",t:"n/a",note:"Data storage outside company systems is not permitted. Use OneDrive.",m:"Exception request",l:"Submit exception request",steps:["Use OneDrive or SharePoint instead","For external partner sharing, submit an exception request","Security Team reviews your case"]},
+{n:"Tableau Desktop",v:"Salesforce",c:"Analytics",s:"Restricted",ver:"2024.2",o:"Data & Analytics",t:"1 week",note:"Limited licences. Power BI is the standard tool.",m:"Service portal ticket + manager approval",l:"Request via portal",steps:["Check whether Power BI meets your need","Raise a request with justification","Data & Analytics confirms licence availability"]},
+{n:"Visual Studio Code",v:"Microsoft",c:"Development",s:"Approved",ver:"1.9x",o:"Engineering IT",t:"Same day",note:"Extensions must come from the approved list.",m:"Self-service",l:"Open Software Center",steps:["Open Software Center","Install Visual Studio Code","See the approved extension list on the intranet"]},
+{n:"Canva",v:"Canva",c:"Design",s:"Restricted",ver:"Web",o:"Marketing Ops",t:"2 to 3 days",note:"Approved for Marketing and Comms. No confidential content.",m:"Service portal ticket",l:"Request via portal",steps:["Raise a request noting your team","Marketing Ops creates your account","Review the content guidelines before use"]}
+];
+var st="All",cat="All",sel=null;
+var q=document.getElementById("q"),list=document.getElementById("list"),detail=document.getElementById("detail"),count=document.getElementById("count"),chips=document.getElementById("chips"),catSel=document.getElementById("cat");
+function cls(s){return s.replace(" ","-")}
+["All","Approved","Restricted","Not Approved"].forEach(function(s){
+  var b=document.createElement("button");b.className="chip"+(s=="All"?" on":"");b.textContent=s;
+  b.onclick=function(){st=s;[].forEach.call(chips.children,function(c){c.classList.toggle("on",c===b)});render()};
+  chips.appendChild(b)});
+var cats=["All"].concat(DATA.map(function(d){return d.c}).filter(function(x,i,a){return a.indexOf(x)==i}).sort());
+cats.forEach(function(c){var o=document.createElement("option");o.textContent=c=="All"?"All categories":c;o.value=c;catSel.appendChild(o)});
+catSel.onchange=function(){cat=catSel.value;render()};
+q.oninput=render;
+function render(){
+  var t=q.value.trim().toLowerCase();
+  var res=DATA.filter(function(d){
+    return (st=="All"||d.s==st)&&(cat=="All"||d.c==cat)&&(!t||(d.n+" "+d.v+" "+d.c).toLowerCase().indexOf(t)>-1)});
+  count.textContent=res.length+" result"+(res.length==1?"":"s");
+  list.innerHTML="";
+  if(!res.length){
+    list.innerHTML='<div class="empty"><b>Nothing found for “'+esc(q.value)+'”.</b><br>It may not be in the registry yet. Software not listed should be treated as unapproved until reviewed.<br><a class="btn" href="#new" onclick="return false">Request new software</a></div>';
+    detail.innerHTML="";return}
+  res.forEach(function(d){
+    var b=document.createElement("button");b.className="item"+(sel===d?" sel":"");
+    b.innerHTML="<span><b>"+esc(d.n)+"</b><small>"+esc(d.v)+" · "+esc(d.c)+'</small></span><span class="badge '+cls(d.s)+'">'+d.s+"</span>";
+    b.onclick=function(){sel=d;render()};list.appendChild(b)});
+  if(!sel||res.indexOf(sel)<0)sel=res[0];
+  [].forEach.call(list.children,function(el,i){el.classList.toggle("sel",res[i]===sel)});
+  show(sel)}
+function show(d){
+  var head=d.s=="Approved"?"How to get it":d.s=="Restricted"?"How to request access":"Alternatives and exceptions";
+  detail.innerHTML='<div class="panel"><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.v)+" · "+esc(d.c)+'</div><span class="badge '+cls(d.s)+'">'+d.s+'</span><p>'+esc(d.note)+'</p>'
+  +row("Approved version",d.ver)+row("Owner",d.o)+row("Request method",d.m)+row("Typical turnaround",d.t)
+  +'<div class="how"><h3>'+head+'</h3><ol>'+d.steps.map(function(s){return"<li>"+esc(s)+"</li>"}).join("")+'</ol><a class="btn" href="#req" onclick="return false">'+esc(d.l)+'</a></div></div>'}
+function row(a,b){return'<div class="row"><span>'+a+'</span><span>'+esc(b)+'</span></div>'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+render();
+</script>
+</body>
+</html>
